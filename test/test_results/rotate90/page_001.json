@@ -1,0 +1,123 @@
+{
+  "page": 1,
+  "classification": {
+    "page": 1,
+    "type": "text",
+    "features": {
+      "text_char_count": 41,
+      "has_usable_text": true,
+      "has_structure_tree": false,
+      "image_count": 0,
+      "image_coverage": 0.0,
+      "vector_count": 0
+    },
+    "processing": {
+      "primary": "text_extractor",
+      "ocr_scope": "none",
+      "ocr_regions": []
+    },
+    "regions": [],
+    "warnings": [],
+    "image_count": 0
+  },
+  "parsed": {
+    "page": 1,
+    "has_structure_tree": false,
+    "structure": [
+      {
+        "id": "s1",
+        "type": "Document",
+        "children": [
+          {
+            "id": "s1.1",
+            "type": "LayoutTextBlock",
+            "text": "UPPER_LEFT_MARK",
+            "bbox": [
+              0.908363,
+              0.1,
+              0.928363,
+              0.363767
+            ],
+            "lines": [
+              {
+                "text": "UPPER_LEFT_MARK",
+                "bbox": [
+                  0.908363,
+                  0.1,
+                  0.928363,
+                  0.363767
+                ],
+                "font_size": 10.672000000000025
+              }
+            ],
+            "method": "layout_heuristic",
+            "children": []
+          },
+          {
+            "id": "s1.2",
+            "type": "LayoutTextBlock",
+            "text": "LOWER_LEFT_MARK",
+            "bbox": [
+              0.1094,
+              0.116667,
+              0.1244,
+              0.318933
+            ],
+            "lines": [
+              {
+                "text": "LOWER_LEFT_MARK",
+                "bbox": [
+                  0.1094,
+                  0.116667,
+                  0.1244,
+                  0.318933
+                ],
+                "font_size": 8.004000000000019
+              }
+            ],
+            "method": "layout_heuristic",
+            "children": []
+          },
+          {
+            "id": "s1.3",
+            "type": "LayoutTextBlock",
+            "text": "CENTER_MARK",
+            "bbox": [
+              0.4844,
+              0.533333,
+              0.4994,
+              0.68445
+            ],
+            "lines": [
+              {
+                "text": "CENTER_MARK",
+                "bbox": [
+                  0.4844,
+                  0.533333,
+                  0.4994,
+                  0.68445
+                ],
+                "font_size": 8.004000000000019
+              }
+            ],
+            "method": "layout_heuristic",
+            "children": []
+          }
+        ]
+      }
+    ],
+    "unassigned_text": "",
+    "parser_mode": "layout",
+    "requires_ocr_fallback": false,
+    "notes": []
+  },
+  "images": [],
+  "replacements": [],
+  "bbox_coordinate_system": "relative_top_left_xyxy",
+  "page_image": {
+    "file": "pages/page_001.png",
+    "width": 1112,
+    "height": 834,
+    "dpi": 100
+  }
+}

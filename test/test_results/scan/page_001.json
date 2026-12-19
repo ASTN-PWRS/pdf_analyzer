@@ -1,0 +1,80 @@
+{
+  "page": 1,
+  "classification": {
+    "page": 1,
+    "type": "image",
+    "features": {
+      "text_char_count": 0,
+      "has_usable_text": false,
+      "has_structure_tree": false,
+      "image_count": 1,
+      "image_coverage": 1.0,
+      "vector_count": 0
+    },
+    "processing": {
+      "primary": "ocr",
+      "ocr_scope": "page",
+      "ocr_regions": []
+    },
+    "regions": [
+      {
+        "id": "p1-img1",
+        "bbox": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "page_area_ratio": 1.0,
+        "text_char_count": 0,
+        "method": "ocr",
+        "reason": "image_without_sufficient_text"
+      }
+    ],
+    "warnings": [],
+    "image_count": 1
+  },
+  "parsed": {
+    "page": 1,
+    "has_structure_tree": false,
+    "structure": [
+      {
+        "id": "s1",
+        "type": "Document",
+        "children": []
+      }
+    ],
+    "unassigned_text": "",
+    "parser_mode": "layout",
+    "requires_ocr_fallback": true,
+    "notes": [
+      "OCR not performed; image-only text remains unavailable"
+    ]
+  },
+  "images": [
+    {
+      "id": "p001_img001",
+      "type": "image",
+      "page": 1,
+      "bbox": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "dpi": 100,
+      "file": "images/p001_img001.png",
+      "width": 834,
+      "height": 1112,
+      "ocr_required": true
+    }
+  ],
+  "replacements": [],
+  "bbox_coordinate_system": "relative_top_left_xyxy",
+  "page_image": {
+    "file": "pages/page_001.png",
+    "width": 834,
+    "height": 1112,
+    "dpi": 100
+  }
+}

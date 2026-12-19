@@ -1,0 +1,66 @@
+{
+  "page": 1,
+  "classification": {
+    "page": 1,
+    "type": "tagged",
+    "features": {
+      "text_char_count": 41,
+      "has_usable_text": true,
+      "has_structure_tree": true,
+      "image_count": 0,
+      "image_coverage": 0.0,
+      "vector_count": 0
+    },
+    "processing": {
+      "primary": "tagged_extractor",
+      "ocr_scope": "none",
+      "ocr_regions": []
+    },
+    "regions": [],
+    "warnings": [
+      "tag_tree_presence_does_not_guarantee_correct_grouping"
+    ],
+    "image_count": 0
+  },
+  "parsed": {
+    "page": 1,
+    "has_structure_tree": true,
+    "structure": [
+      {
+        "id": "s1",
+        "type": "Document",
+        "children": [
+          {
+            "id": "s1.1",
+            "type": "P",
+            "children": [],
+            "mcids": [
+              0
+            ],
+            "text": "UPPER_LEFT_MARK\nCENTER_MARK\nLOWER_LEFT_MARK",
+            "bbox": [
+              0.1,
+              0.071638,
+              0.68445,
+              0.8906
+            ],
+            "method": "structure_tree"
+          }
+        ]
+      }
+    ],
+    "unassigned_text": "",
+    "parser_mode": "tagged",
+    "requires_ocr_fallback": false,
+    "notes": []
+  },
+  "images": [],
+  "replacements": [],
+  "bbox_coordinate_system": "relative_top_left_xyxy",
+  "page_image": {
+    "file": "pages/page_001.png",
+    "width": 834,
+    "height": 1112,
+    "dpi": 100
+  }
+}

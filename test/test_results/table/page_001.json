@@ -1,0 +1,148 @@
+{
+  "page": 1,
+  "classification": {
+    "page": 1,
+    "type": "text",
+    "features": {
+      "text_char_count": 64,
+      "has_usable_text": true,
+      "has_structure_tree": false,
+      "image_count": 0,
+      "image_coverage": 0.0,
+      "vector_count": 10
+    },
+    "processing": {
+      "primary": "text_extractor",
+      "ocr_scope": "none",
+      "ocr_regions": []
+    },
+    "regions": [],
+    "warnings": [],
+    "image_count": 0
+  },
+  "parsed": {
+    "page": 1,
+    "has_structure_tree": false,
+    "structure": [
+      {
+        "id": "s1",
+        "type": "Document",
+        "children": [
+          {
+            "id": "s1.1",
+            "type": "LayoutTextBlock",
+            "text": "R1C1 R1C2 R1C3 R1C4",
+            "bbox": [
+              0.103333,
+              0.1241,
+              0.786867,
+              0.13785
+            ],
+            "lines": [
+              {
+                "text": "R1C1 R1C2 R1C3 R1C4",
+                "bbox": [
+                  0.103333,
+                  0.1241,
+                  0.786867,
+                  0.13785
+                ],
+                "font_size": 11.0
+              }
+            ],
+            "method": "layout_heuristic",
+            "children": []
+          },
+          {
+            "id": "s1.2",
+            "type": "LayoutTextBlock",
+            "text": "R2C1 R2C2 R2C3 R2C4",
+            "bbox": [
+              0.103333,
+              0.1741,
+              0.786867,
+              0.18785
+            ],
+            "lines": [
+              {
+                "text": "R2C1 R2C2 R2C3 R2C4",
+                "bbox": [
+                  0.103333,
+                  0.1741,
+                  0.786867,
+                  0.18785
+                ],
+                "font_size": 11.0
+              }
+            ],
+            "method": "layout_heuristic",
+            "children": []
+          },
+          {
+            "id": "s1.3",
+            "type": "LayoutTextBlock",
+            "text": "R3C1 R3C2 R3C3 R3C4",
+            "bbox": [
+              0.103333,
+              0.2241,
+              0.786867,
+              0.23785
+            ],
+            "lines": [
+              {
+                "text": "R3C1 R3C2 R3C3 R3C4",
+                "bbox": [
+                  0.103333,
+                  0.2241,
+                  0.786867,
+                  0.23785
+                ],
+                "font_size": 11.0
+              }
+            ],
+            "method": "layout_heuristic",
+            "children": []
+          },
+          {
+            "id": "s1.4",
+            "type": "LayoutTextBlock",
+            "text": "R4C1 R4C2 R4C3 R4C4",
+            "bbox": [
+              0.103333,
+              0.2741,
+              0.786867,
+              0.28785
+            ],
+            "lines": [
+              {
+                "text": "R4C1 R4C2 R4C3 R4C4",
+                "bbox": [
+                  0.103333,
+                  0.2741,
+                  0.786867,
+                  0.28785
+                ],
+                "font_size": 11.0
+              }
+            ],
+            "method": "layout_heuristic",
+            "children": []
+          }
+        ]
+      }
+    ],
+    "unassigned_text": "",
+    "parser_mode": "layout",
+    "requires_ocr_fallback": false,
+    "notes": []
+  },
+  "images": [],
+  "replacements": [],
+  "bbox_coordinate_system": "relative_top_left_xyxy",
+  "page_image": {
+    "file": "pages/page_001.png",
+    "width": 834,
+    "height": 1112,
+    "dpi": 100
+  }
+}

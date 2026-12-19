@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ページ 1 抽出結果の位置検証</title>
+<style>
+:root { color-scheme:light dark; font-family:system-ui,"Yu Gothic",sans-serif; }
+body { margin:0; background:#f5f6f8; color:#182433; }
+header { padding:12px 18px; background:#fff; border-bottom:1px solid #ced5df; }
+h1 { margin:0 0 8px; font-size:1.15rem; }
+.controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px; font-size:.9rem; }
+.controls label { display:inline-flex; align-items:center; gap:5px; }
+main { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,310px); gap:12px; margin:12px; align-items:start; }
+.canvas-wrap { overflow:auto; background:#dce3eb; padding:10px; }
+.page { position:relative; width:100%; line-height:1; background:white; }
+.page-image { display:block; width:100%; height:auto; }
+.layer { position:absolute; inset:0; }
+.item { position:absolute; box-sizing:border-box; padding:0; margin:0; display:block; overflow:visible;
+  border:2px solid var(--color); color:#10202b; background:rgba(255,255,255,.48);
+  text-align:left; cursor:pointer; font:inherit; min-width:0; min-height:0; }
+.item[hidden] { display:none; }
+.item-text { display:block; width:100%; height:100%; overflow:hidden; white-space:pre-wrap;
+ font-size:clamp(5px,.85vw,13px); line-height:1.05; overflow-wrap:anywhere; }
+.tag { position:absolute; left:0; top:0; transform:translateY(-100%); z-index:2;
+ background:var(--color); color:white; font:10px/1.3 sans-serif; white-space:nowrap;
+ max-width:190px; overflow:hidden; text-overflow:ellipsis; padding:1px 3px; }
+.item:hover,.item:focus-visible,.item.selected { outline:2px solid #dc2626; outline-offset:1px; z-index:4; }
+.page.hide-boxes .item { border-color:transparent; }
+.page.hide-labels .tag { display:none; }
+.page.hide-text .item-text { display:none; }
+.page.mode-image .layer { display:none; }
+.page.mode-text .page-image { opacity:0; }
+.page.mode-text { background:#fff; }
+aside { background:#fff; border:1px solid #ccd5e0; padding:12px; overflow-wrap:anywhere; }
+aside p { margin:.6em 0; } pre { white-space:pre-wrap; word-break:break-word; max-height:45vh; overflow:auto; font-size:.85rem; }
+.legend { display:flex; flex-wrap:wrap; gap:8px; font-size:.78rem; margin-top:10px; }
+.legend span { border-left:4px solid var(--color); padding-left:5px; }
+@media(max-width:720px){main { grid-template-columns:minmax(0,1fr); } .canvas-wrap{padding:3px;} }
+@media(prefers-color-scheme:dark){body{background:#171f2c;color:#eef2f8;} header,aside{background:#273345;color:#fff;border-color:#536276;}}
+</style></head><body>
+<header><h1>ページ 1 抽出結果の位置検証</h1>
+<div class="controls">
+<label>表示 <select id="mode"><option value="overlay">重ね合わせ</option><option value="image">原本画像のみ</option><option value="text">抽出結果のみ</option></select></label>
+<label>原本の濃さ <input id="opacity" type="range" min="0" max="100" value="65"><output id="opacity-out">65%</output></label>
+<label><input id="show-boxes" type="checkbox" checked> 枠</label>
+<label><input id="show-labels" type="checkbox" checked> ID</label>
+<label><input id="show-text" type="checkbox" checked> 抽出文字</label>
+<label>種類 <select id="filter"><option value="all">すべて</option><option value="LayoutTextBlock">LayoutTextBlock</option></select></label>
+</div><div class="legend"><span style="--color:#1f71cc">LayoutTextBlock</span></div></header>
+<main><section class="canvas-wrap" aria-label="ページの比較表示">
+<div id="page" class="page mode-overlay">
+<img id="original" class="page-image" src="page_001.png" width="834" height="1112" alt="PDFから描画したページ画像">
+<div id="layer" class="layer"><button type="button" class="item" style="left:10.000000%;top:7.163800%;width:26.376700%;height:1.999900%;--color:#1f71cc" data-type="LayoutTextBlock" data-id="s1.1" data-text="UPPER_LEFT_MARK" data-method="layout_heuristic" data-bbox="[0.1, 0.071638, 0.363767, 0.091637]" aria-label="LayoutTextBlock s1.1"><span class="tag">LayoutTextBlock s1.1</span><span class="item-text">UPPER_LEFT_MARK</span></button>
+<button type="button" class="item" style="left:53.333300%;top:50.060000%;width:15.111700%;height:1.500000%;--color:#1f71cc" data-type="LayoutTextBlock" data-id="s1.2" data-text="CENTER_MARK" data-method="layout_heuristic" data-bbox="[0.533333, 0.5006, 0.68445, 0.5156]" aria-label="LayoutTextBlock s1.2"><span class="tag">LayoutTextBlock s1.2</span><span class="item-text">CENTER_MARK</span></button>
+<button type="button" class="item" style="left:11.666700%;top:87.560000%;width:20.226600%;height:1.500000%;--color:#1f71cc" data-type="LayoutTextBlock" data-id="s1.3" data-text="LOWER_LEFT_MARK" data-method="layout_heuristic" data-bbox="[0.116667, 0.8756, 0.318933, 0.8906]" aria-label="LayoutTextBlock s1.3"><span class="tag">LayoutTextBlock s1.3</span><span class="item-text">LOWER_LEFT_MARK</span></button></div></div>
+</section><aside aria-live="polite"><strong>ブロック詳細</strong><p id="selection">枠をクリックすると詳細が表示されます（全3件）。</p><pre id="details"></pre>
+<p><small>枠はJSON内の正規化bboxを使用。文字の大きさ・改行・図表の形は元PDFと一致しない場合があります。</small></p></aside></main>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const page=el('page'), image=el('original'), items=Array.from(document.querySelectorAll('.item'));
+  const mode=el('mode'), opacity=el('opacity'), out=el('opacity-out');
+  function refresh(){
+    page.classList.remove('mode-overlay','mode-image','mode-text');
+    page.classList.add('mode-'+mode.value);
+    page.classList.toggle('hide-boxes',!el('show-boxes').checked);
+    page.classList.toggle('hide-labels',!el('show-labels').checked);
+    page.classList.toggle('hide-text',!el('show-text').checked);
+    image.style.opacity=mode.value === 'text' ? '0' : mode.value === 'image' ? '1' : String(Number(opacity.value)/100);
+    out.textContent=opacity.value+'%';
+    const type=el('filter').value;
+    items.forEach(item => item.hidden=type!=='all' && item.dataset.type!==type);
+  }
+  [mode,opacity,el('show-boxes'),el('show-labels'),el('show-text'),el('filter')]
+    .forEach(c=>c.addEventListener('input',refresh));
+  items.forEach(item=>item.addEventListener('click',()=>{
+    items.forEach(x=>x.classList.remove('selected'));
+    item.classList.add('selected');
+    el('selection').textContent=item.dataset.type+' / '+item.dataset.id;
+    el('details').textContent='bbox: '+item.dataset.bbox+'\nmethod: '+item.dataset.method+'\n\ntext:\n'+(item.dataset.text||'(なし)');
+  }));
+  refresh();
+})();
+</script></body></html>

@@ -1,0 +1,73 @@
+{
+  "page": 1,
+  "classification": {
+    "page": 1,
+    "type": "text",
+    "features": {
+      "text_char_count": 34,
+      "has_usable_text": true,
+      "has_structure_tree": false,
+      "image_count": 0,
+      "image_coverage": 0.0,
+      "vector_count": 0
+    },
+    "processing": {
+      "primary": "text_extractor",
+      "ocr_scope": "none",
+      "ocr_regions": []
+    },
+    "regions": [],
+    "warnings": [],
+    "image_count": 0
+  },
+  "parsed": {
+    "page": 1,
+    "has_structure_tree": false,
+    "structure": [
+      {
+        "id": "s1",
+        "type": "Document",
+        "children": [
+          {
+            "id": "s1.1",
+            "type": "LayoutTextBlock",
+            "text": "DUPLICATED_GLYPHS",
+            "bbox": [
+              0.2,
+              0.172638,
+              0.473667,
+              0.191388
+            ],
+            "lines": [
+              {
+                "text": "DUPLICATED_GLYPHS",
+                "bbox": [
+                  0.2,
+                  0.172638,
+                  0.473667,
+                  0.191388
+                ],
+                "font_size": 15.0
+              }
+            ],
+            "method": "layout_heuristic",
+            "children": []
+          }
+        ]
+      }
+    ],
+    "unassigned_text": "",
+    "parser_mode": "layout",
+    "requires_ocr_fallback": false,
+    "notes": []
+  },
+  "images": [],
+  "replacements": [],
+  "bbox_coordinate_system": "relative_top_left_xyxy",
+  "page_image": {
+    "file": "pages/page_001.png",
+    "width": 834,
+    "height": 1112,
+    "dpi": 100
+  }
+}

@@ -46,69 +46,14 @@ def _object_bbox(obj: dict[str, Any]) -> list[float] | None:
         return None
 
 
-# (text, pdfplumber top-left bbox, MCID order key, is the P's own text)
-Piece = tuple[str, "list[float] | None", "int | None", bool]
-# Per node id: (bbox of the node's own text, smallest MCID of the node's own text)
-OwnInfo = dict[str, "tuple[list[float] | None, int | None]"]
-
-
-def _subtree_key(node: dict[str, Any], own_info: OwnInfo) -> int | None:
-    """Smallest MCID of any text in a subtree: where it starts in the page content."""
-    keys = [own_info.get(node["id"], (None, None))[1]]
-    keys.extend(_subtree_key(child, own_info) for child in node.get("children", []))
-    keys = [key for key in keys if key is not None]
-    return min(keys) if keys else None
-
-
-def _descendant_pieces(node: dict[str, Any], own_info: OwnInfo) -> list[Piece]:
+def _descendant_text(node: dict[str, Any]) -> list[str]:
     """Collect text once per branch, avoiding nested P aggregation duplication."""
     if node.get("type") == "P" and node.get("text"):
-        return [(node["text"], node.get("bbox"), _subtree_key(node, own_info), False)]
-    pieces: list[Piece] = []
-    if node.get("text"):
-        box, key = own_info.get(node["id"], (None, None))
-        pieces.append((node["text"], box or node.get("bbox"), key, False))
+        return [node["text"]]
+    parts = [node["text"]] if node.get("text") else []
     for child in node.get("children", []):
-        pieces.extend(_descendant_pieces(child, own_info))
-    return pieces
-
-
-def _same_line(a: list[float], b: list[float]) -> bool:
-    """True when two boxes share (mostly) the same text line vertically."""
-    overlap = min(a[3], b[3]) - max(a[1], b[1])
-    return overlap > 0 and overlap >= 0.5 * max(a[3] - a[1], b[3] - b[1])
-
-
-def _merge_own_pieces(own_pieces: list[Piece], children: list[Piece]) -> list[Piece]:
-    """Put a P's own text between its descendants' text in content-stream order.
-
-    A P's own text has no place in the tree, but its MCIDs tell where it was
-    drawn: each own MCID goes before the first descendant that starts at a
-    later MCID. The order of the descendants (structure order) is unchanged.
-    """
-    merged: list[Piece] = []
-    index = 0
-    for own in sorted(own_pieces, key=lambda piece: piece[2]):
-        while (index < len(children) and children[index][2] is not None
-               and children[index][2] < own[2]):
-            merged.append(children[index])
-            index += 1
-        merged.append(own)
-    merged.extend(children[index:])
-    return merged
-
-
-def _join_pieces(pieces: list[Piece]) -> str:
-    """Join pieces with a newline; a P's own text on the same line gets a space."""
-    if not pieces:
-        return ""
-    result = pieces[0][0]
-    for prev, cur in zip(pieces, pieces[1:]):
-        same = ((prev[3] or cur[3]) and prev[1] is not None and cur[1] is not None
-                and "\n" not in prev[0] and "\n" not in cur[0]
-                and _same_line(prev[1], cur[1]))
-        result += (" " if same else "\n") + cur[0]
-    return result
+        parts.extend(_descendant_text(child))
+    return parts
 
 
 def parse_page(page: Any) -> dict[str, Any]:
@@ -136,16 +81,12 @@ def parse_page(page: Any) -> dict[str, Any]:
                 graphics_by_mcid[mcid].append(box)
 
     used_mcids: set[int] = set()
-    # Geometry and MCID key of each node's own text (not its children).
-    own_info: OwnInfo = {}
 
     def walk(element: dict[str, Any], path: str) -> dict[str, Any]:
         own_mcids = list(dict.fromkeys(element.get("mcids") or []))
         used_mcids.update(own_mcids)
         own_chars = [c for mid in own_mcids for c in by_mcid.get(mid, [])]
         own_text = _text(own_chars)
-        own_info[path] = (_geometry(own_chars),
-                          min((m for m in own_mcids if by_mcid.get(m)), default=None))
         children = [walk(child, f"{path}.{i}")
                     for i, child in enumerate(element.get("children") or [], 1)]
         kind = element.get("type")
@@ -169,19 +110,11 @@ def parse_page(page: Any) -> dict[str, Any]:
 
             if kind == "P":
                 # P serves as the searchable paragraph; Span text remains intact.
-                # Its own text is placed among the descendants' text by MCID order.
-                own_pieces: list[Piece] = []
-                for mid in own_mcids:
-                    mid_chars = by_mcid.get(mid, [])
-                    mid_text = _text(mid_chars)
-                    if mid_text:
-                        own_pieces.append((mid_text, _geometry(mid_chars), mid, True))
-                child_pieces: list[Piece] = []
+                parts = ([own_text] if own_text else [])
                 for child in children:
-                    child_pieces.extend(_descendant_pieces(child, own_info))
-                text = _join_pieces(_merge_own_pieces(own_pieces, child_pieces))
-                if text:
-                    node["text"] = text
+                    parts.extend(_descendant_text(child))
+                if parts:
+                    node["text"] = "\n".join(parts)
 
             node["method"] = "structure_tree"
             for prop in ("title", "lang", "alt_text", "actual_text"):

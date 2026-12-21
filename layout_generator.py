@@ -1,210 +1,206 @@
-"""Generate an offline visual PDF extraction review page from JSON and page PNG.
+"""Generate a JavaScript-free PDF extraction inspection page.
 
-Run: python layout_generator.py output/page_001.json
-No third-party packages needed.
+Text blocks: hover/focus reveals ID and extracted text.
+Images: permanent colored bbox + small ID label, as in bbox_map.py.
+
+CLI: python layout_generator.py OUTPUT_DIR [--all-types]
+     python layout_generator.py OUTPUT_DIR/page_001.json
 """
 from __future__ import annotations
 
 import argparse
-import os
 import html
 import json
 import math
 from pathlib import Path
-from urllib.parse import quote
-
+from typing import Any
 
 COLORS = {
-    "P": "#16803c", "Figure": "#bd4ea5", "LayoutTextBlock": "#1f71cc",
-    "Table": "#a56a13", "Span": "#5b8793", "Image": "#d97706",
+    "P": "#16a34a", "LayoutTextBlock": "#2563eb",
+    "Span": "#0d9488", "H1": "#16a34a", "H2": "#16a34a",
+    "Table": "#a16207", "Figure": "#db2777", "Image": "#ea580c",
+    "Sect": "#ca8a04", "default": "#64748b",
 }
+MAIN_TEXT = {"P", "LayoutTextBlock", "H1", "H2", "H3", "H4", "H5", "H6", "Caption", "L", "LI", "Table"}
+IMAGE_TYPES = {"image", "figure", "photo", "picture"}
 
 
-def _box(value):
+def _bbox(value: Any) -> tuple[float, float, float, float] | None:
     if not isinstance(value, (list, tuple)) or len(value) != 4:
         return None
     try:
-        a, b, c, d = (float(v) for v in value)
+        a, b, c, d = (float(x) for x in value)
     except (ValueError, TypeError):
         return None
-    if not all(math.isfinite(v) for v in (a, b, c, d)):
+    if not all(math.isfinite(x) for x in (a,b,c,d)):
         return None
-    if not (0 <= a < c <= 1 and 0 <= b < d <= 1):
+    # Expected input: page-normalized bbox, not raw PDF points.
+    a, b, c, d = max(0, a), max(0, b), min(1, c), min(1, d)
+    if a >= c or b >= d:
         return None
-    return a, b, c, d
+    return a,b,c,d
 
 
-def _items(data):
-    # Show semantic paragraph blocks only once, not again as child Span.
-    def walk(nodes, in_paragraph=False):
-        for node in nodes or []:
-            if not isinstance(node, dict):
+def _walk(items: Any):
+    if isinstance(items, dict):
+        yield items
+        for child in items.get("children") or []:
+            yield from _walk(child)
+    elif isinstance(items, list):
+        for item in items:
+            yield from _walk(item)
+
+
+def _elements(data: dict, all_types: bool = False) -> list[dict]:
+    structure = (data.get("parsed") or {}).get("structure") or data.get("structure") or []
+    nodes = list(_walk(structure))
+    result = []
+    for n in nodes:
+        typ = str(n.get("type") or "")
+        if typ.lower() == "document":
+            continue
+        coords = _bbox(n.get("bbox"))
+        if not coords:
+            continue
+        text = str(n.get("text") or n.get("own_text") or "").strip()
+        is_image = typ.lower() in IMAGE_TYPES
+        if not is_image and not text:
+            continue
+        if not is_image and not all_types and typ not in MAIN_TEXT:
+            # Allow a leaf Span if no P wrapper exists (handled separately below).
+            continue
+        result.append({"id": str(n.get("id") or ""), "type": typ, "bbox": coords,
+                       "text": text, "is_image": is_image})
+
+    # Include spans that are not enclosed by any displayed text bbox.
+    if not all_types:
+        for n in nodes:
+            if n.get("type") != "Span":
                 continue
-            kind = str(node.get("type") or "")
-            text = node.get("text") if isinstance(node.get("text"), str) else ""
-            box = _box(node.get("bbox"))
-            is_paragraph = kind == "P" and bool(text.strip())
-            # Figure nodes can contain no text but still represent a geometry.
-            show = kind in {"P", "LayoutTextBlock", "Figure", "Table"}
-            if kind == "Span" and not in_paragraph and text.strip():
-                show = True
-            if show and box:
-                yield {"id": str(node.get("id", "")), "type": kind,
-                       "text": text, "bbox": box, "method": str(node.get("method", ""))}
-            yield from walk(node.get("children", []), in_paragraph or is_paragraph)
+            coords = _bbox(n.get("bbox"))
+            text = str(n.get("text") or "").strip()
+            if not coords or not text:
+                continue
+            cx, cy = (coords[0]+coords[2])/2, (coords[1]+coords[3])/2
+            wrapped = any(not e["is_image"] and e["type"] != "Span" and
+                          e["bbox"][0] <= cx <= e["bbox"][2] and
+                          e["bbox"][1] <= cy <= e["bbox"][3] for e in result)
+            if not wrapped:
+                result.append({"id": str(n.get("id") or ""), "type": "Span", "bbox": coords,
+                               "text": text, "is_image": False})
 
-    yield from walk(data.get("parsed", {}).get("structure", []))
-    for image in data.get("images", []):
-        if isinstance(image, dict) and _box(image.get("bbox")):
-            yield {"id": str(image.get("id", "")), "type": "Image", "text": "",
-                   "bbox": _box(image["bbox"]), "method": "image_extraction"}
+    for image in data.get("images") or []:
+        coords = _bbox(image.get("bbox"))
+        if coords:
+            result.append({"id": str(image.get("id") or image.get("image_id") or ""),
+                           "type": "Image", "bbox": coords, "text": "", "is_image": True})
+    # Deduplicate only identical type/id/coordinates; do not conflate distinct overlapping items.
+    unique: dict[tuple, dict] = {}
+    for e in result:
+        unique[(e["id"], e["type"], e["bbox"])] = e
+    return list(unique.values())
 
 
-def generate_layout(json_path: str | Path, output_path: str | Path | None = None) -> Path:
-    json_path = Path(json_path).resolve()
-    data = json.loads(json_path.read_text(encoding="utf-8"))
-    if data.get("bbox_coordinate_system") != "relative_top_left_xyxy":
-        raise ValueError("JSONのbbox座標系はrelative_top_left_xyxyである必要があります")
-    page_image = data.get("page_image") or {}
-    image_file = page_image.get("file")
-    if not isinstance(image_file, str) or not image_file:
-        raise ValueError("JSONにpage_image.fileがありません")
-    image_path = (json_path.parent / image_file).resolve()
-    if not image_path.is_file():
-        raise FileNotFoundError(f"ページ画像が見つかりません: {image_path}")
-    width, height = int(page_image.get("width", 0)), int(page_image.get("height", 0))
-    if width < 1 or height < 1:
-        raise ValueError("page_image.width/heightが不正です")
-    if output_path is None:
-        page_no = int(data["page"])
-        output_path = image_path.parent / f"layout_{page_no:03d}.html"
-    output_path = Path(output_path).resolve()
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    path_url = quote(Path(os.path.relpath(image_path, output_path.parent)).as_posix(), safe="/.-_~")
-    blocks = list(_items(data))
-    sections = []
-    for idx, item in enumerate(blocks):
-        left, top, right, bottom = item["bbox"]
-        kind = item["type"]
-        color = COLORS.get(kind, "#586578")
-        ident = html.escape(item["id"], quote=True)
-        text = html.escape(item["text"], quote=True)
-        method = html.escape(item["method"], quote=True)
-        box_text = html.escape(json.dumps(item["bbox"], ensure_ascii=False), quote=True)
-        label = html.escape(f'{kind} {item["id"]}')
-        # Text is rendered in a fixed, page-relative rectangle. This is a diagnostic view,
-        # not a claim about original font/paragraph reflow accuracy.
-        pos = (f'left:{left*100:.6f}%;top:{top*100:.6f}%;'
-               f'width:{(right-left)*100:.6f}%;height:{(bottom-top)*100:.6f}%;')
-        sections.append(
-            f'<button type="button" class="item" style="{pos}--color:{color}" '
-            f'data-type="{html.escape(kind, quote=True)}" data-id="{ident}" '
-            f'data-text="{text}" data-method="{method}" data-bbox="{box_text}" '
-            f'aria-label="{label}">'
-            f'<span class="tag">{label}</span>'
-            f'<span class="item-text">{text}</span>'
-            '</button>')
-    markup = "\n".join(sections)
-    title = f'ページ {data.get("page", "?")} 抽出結果の位置検証'
-    page_html = '''<!doctype html>
+def _find_image(json_file: Path, data: dict, image_path: str | Path | None) -> Path:
+    if image_path:
+        path = Path(image_path)
+        return path if path.is_absolute() else (json_file.parent / path).resolve()
+    name = json_file.stem.removeprefix("page_")
+    info = data.get("page_image") or {}
+    candidates = []
+    if isinstance(info, dict):
+        for key in ("file", "path", "filename"):
+            if info.get(key):
+                candidates.extend([json_file.parent / info[key], json_file.parent / "pages" / Path(info[key]).name])
+    candidates.extend([json_file.parent / "pages" / f"page_{name}.png", json_file.parent / f"page_{name}.png"])
+    for p in candidates:
+        if p.is_file():
+            return p.resolve()
+    raise FileNotFoundError(f"Page PNG not found for {json_file.name}")
+
+
+def generate_layout(json_path: str | Path | dict, image_path: str | Path | None = None,
+                    output_path: str | Path | None = None, all_types: bool = False) -> Path:
+    """Generate layout_NNN.html. Source JSON dict is accepted if output_path is given."""
+    if isinstance(json_path, dict):
+        data = json_path
+        if not output_path:
+            raise ValueError("output_path required when JSON data is a dict")
+        json_file = Path(output_path).parent / "page_001.json"
+    else:
+        json_file = Path(json_path).resolve()
+        data = json.loads(json_file.read_text(encoding="utf-8"))
+    png = _find_image(json_file, data, image_path)
+    num = json_file.stem.removeprefix("page_")
+    target = Path(output_path).resolve() if output_path else png.parent / f"layout_{num}.html"
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    # SVG-free percentage positioning follows the normalized page image coordinates.
+    image_url = html.escape(Path(__import__("os").path.relpath(png, target.parent)).as_posix(), quote=True)
+    fragments = []
+    for e in _elements(data, all_types):
+        x0,y0,x1,y1 = e["bbox"]
+        style = (f"left:{x0*100:.6f}%;top:{y0*100:.6f}%;"
+                 f"width:{(x1-x0)*100:.6f}%;height:{(y1-y0)*100:.6f}%;")
+        kind = e["type"]
+        color = COLORS.get(kind, COLORS["default"])
+        label = html.escape(e["id"] or "(IDなし)")
+        if e["is_image"]:
+            # Decorative only: never intercept hover for text inside an image rectangle.
+            fragments.append(f'<div class="box image-box" style="{style}--line:{color};" '
+                             f'aria-label="{html.escape(kind)}: {label}">'
+                             f'<span class="image-tag">{label}</span></div>')
+        else:
+            text = html.escape(e["text"])
+            typ = html.escape(kind)
+            fragments.append(f'<div class="box text-box" style="{style}--line:{color};" '
+                             f'tabindex="0" aria-label="{label}: {text}">'
+                             f'<div class="tip"><strong>{label}</strong><small>{typ}</small>'
+                             f'<div class="tip-text">{text}</div></div></div>')
+    doc = f'''<!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>__TITLE__</title>
+<title>PDF抽出結果の確認</title>
 <style>
-:root { color-scheme:light dark; font-family:system-ui,"Yu Gothic",sans-serif; }
-body { margin:0; background:#f5f6f8; color:#182433; }
-header { padding:12px 18px; background:#fff; border-bottom:1px solid #ced5df; }
-h1 { margin:0 0 8px; font-size:1.15rem; }
-.controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px; font-size:.9rem; }
-.controls label { display:inline-flex; align-items:center; gap:5px; }
-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,310px); gap:12px; margin:12px; align-items:start; }
-.canvas-wrap { overflow:auto; background:#dce3eb; padding:10px; }
-.page { position:relative; width:100%; line-height:1; background:white; }
-.page-image { display:block; width:100%; height:auto; }
-.layer { position:absolute; inset:0; }
-.item { position:absolute; box-sizing:border-box; padding:0; margin:0; display:block; overflow:visible;
-  border:2px solid var(--color); color:#10202b; background:rgba(255,255,255,.48);
-  text-align:left; cursor:pointer; font:inherit; min-width:0; min-height:0; }
-.item[hidden] { display:none; }
-.item-text { display:block; width:100%; height:100%; overflow:hidden; white-space:pre-wrap;
- font-size:clamp(5px,.85vw,13px); line-height:1.05; overflow-wrap:anywhere; }
-.tag { position:absolute; left:0; top:0; transform:translateY(-100%); z-index:2;
- background:var(--color); color:white; font:10px/1.3 sans-serif; white-space:nowrap;
- max-width:190px; overflow:hidden; text-overflow:ellipsis; padding:1px 3px; }
-.item:hover,.item:focus-visible,.item.selected { outline:2px solid #dc2626; outline-offset:1px; z-index:4; }
-.page.hide-boxes .item { border-color:transparent; }
-.page.hide-labels .tag { display:none; }
-.page.hide-text .item-text { display:none; }
-.page.mode-image .layer { display:none; }
-.page.mode-text .page-image { opacity:0; }
-.page.mode-text { background:#fff; }
-aside { background:#fff; border:1px solid #ccd5e0; padding:12px; overflow-wrap:anywhere; }
-aside p { margin:.6em 0; } pre { white-space:pre-wrap; word-break:break-word; max-height:45vh; overflow:auto; font-size:.85rem; }
-.legend { display:flex; flex-wrap:wrap; gap:8px; font-size:.78rem; margin-top:10px; }
-.legend span { border-left:4px solid var(--color); padding-left:5px; }
-@media(max-width:720px){main { grid-template-columns:minmax(0,1fr); } .canvas-wrap{padding:3px;} }
-@media(prefers-color-scheme:dark){body{background:#171f2c;color:#eef2f8;} header,aside{background:#273345;color:#fff;border-color:#536276;}}
+*{{box-sizing:border-box}}
+body{{margin:0;padding:16px;background:#e2e8f0;color:#0f172a;font-family:system-ui,sans-serif}}
+h1{{font-size:1rem;margin:0 0 10px}}
+.note{{font-size:.82rem;margin:0 0 12px;color:#334155}}
+.page{{position:relative;display:block;width:min(100%,1100px);margin:auto;background:white;isolation:isolate}}
+.page>img{{display:block;width:100%;height:auto}}
+.box{{position:absolute;border:2px solid var(--line);background:transparent}}
+.image-box{{pointer-events:none;z-index:2}}
+.image-tag{{position:absolute;top:0;left:0;transform:translateY(-100%);max-width:100%;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 4px;
+ font:bold 10px/1.2 system-ui,sans-serif;color:white;background:var(--line);pointer-events:none}}
+.text-box{{pointer-events:auto;z-index:10;cursor:help;outline-offset:2px}}
+.text-box:hover,.text-box:focus-visible{{z-index:100;background:rgba(59,130,246,.12);outline:2px solid var(--line)}}
+.tip{{display:none;position:absolute;top:100%;left:0;width:max-content;min-width:180px;max-width:min(360px,85vw);
+ padding:8px 10px;background:#0f172a;color:white;border-radius:5px;
+ box-shadow:0 3px 12px #0005;font:13px/1.45 system-ui,sans-serif;
+ white-space:normal;overflow-wrap:anywhere;pointer-events:none}}
+.tip small{{display:block;color:#93c5fd;margin-top:3px}}
+.tip-text{{white-space:pre-wrap;margin-top:6px}}
+.text-box:hover .tip,.text-box:focus-visible .tip{{display:block}}
 </style></head><body>
-<header><h1>__TITLE__</h1>
-<div class="controls">
-<label>表示 <select id="mode"><option value="overlay">重ね合わせ</option><option value="image">原本画像のみ</option><option value="text">抽出結果のみ</option></select></label>
-<label>原本の濃さ <input id="opacity" type="range" min="0" max="100" value="65"><output id="opacity-out">65%</output></label>
-<label><input id="show-boxes" type="checkbox" checked> 枠</label>
-<label><input id="show-labels" type="checkbox" checked> ID</label>
-<label><input id="show-text" type="checkbox" checked> 抽出文字</label>
-<label>種類 <select id="filter"><option value="all">すべて</option>__FILTER__</select></label>
-</div><div class="legend">__LEGEND__</div></header>
-<main><section class="canvas-wrap" aria-label="ページの比較表示">
-<div id="page" class="page mode-overlay">
-<img id="original" class="page-image" src="__IMAGE__" width="__WIDTH__" height="__HEIGHT__" alt="PDFから描画したページ画像">
-<div id="layer" class="layer">__BLOCKS__</div></div>
-</section><aside aria-live="polite"><strong>ブロック詳細</strong><p id="selection">枠をクリックすると詳細が表示されます（全__TOTAL__件）。</p><pre id="details"></pre>
-<p><small>枠はJSON内の正規化bboxを使用。文字の大きさ・改行・図表の形は元PDFと一致しない場合があります。</small></p></aside></main>
-<script>
-(() => {
-  const el = id => document.getElementById(id);
-  const page=el('page'), image=el('original'), items=Array.from(document.querySelectorAll('.item'));
-  const mode=el('mode'), opacity=el('opacity'), out=el('opacity-out');
-  function refresh(){
-    page.classList.remove('mode-overlay','mode-image','mode-text');
-    page.classList.add('mode-'+mode.value);
-    page.classList.toggle('hide-boxes',!el('show-boxes').checked);
-    page.classList.toggle('hide-labels',!el('show-labels').checked);
-    page.classList.toggle('hide-text',!el('show-text').checked);
-    image.style.opacity=mode.value === 'text' ? '0' : mode.value === 'image' ? '1' : String(Number(opacity.value)/100);
-    out.textContent=opacity.value+'%';
-    const type=el('filter').value;
-    items.forEach(item => item.hidden=type!=='all' && item.dataset.type!==type);
-  }
-  [mode,opacity,el('show-boxes'),el('show-labels'),el('show-text'),el('filter')]
-    .forEach(c=>c.addEventListener('input',refresh));
-  items.forEach(item=>item.addEventListener('click',()=>{
-    items.forEach(x=>x.classList.remove('selected'));
-    item.classList.add('selected');
-    el('selection').textContent=item.dataset.type+' / '+item.dataset.id;
-    el('details').textContent='bbox: '+item.dataset.bbox+'\\nmethod: '+item.dataset.method+'\\n\\ntext:\\n'+(item.dataset.text||'(なし)');
-  }));
-  refresh();
-})();
-</script></body></html>'''
-    kinds = sorted({item["type"] for item in blocks})
-    filters = ''.join(f'<option value="{html.escape(k, quote=True)}">{html.escape(k)}</option>' for k in kinds)
-    legend = ''.join(f'<span style="--color:{COLORS.get(k, "#586578")}">{html.escape(k)}</span>' for k in kinds)
-    replacements = {"__TITLE__": html.escape(title), "__IMAGE__": html.escape(path_url, quote=True),
-                    "__WIDTH__": str(width), "__HEIGHT__": str(height), "__BLOCKS__": markup,
-                    "__FILTER__": filters, "__LEGEND__": legend, "__TOTAL__": str(len(blocks))}
-    for placeholder, replacement in replacements.items():
-        page_html = page_html.replace(placeholder, replacement)
-    output_path.write_text(page_html, encoding="utf-8")
-    return output_path
+<h1>PDF抽出結果の確認</h1>
+<p class="note">文字ブロック: hover / TabでIDとtext表示。画像: 色枠とIDを常時表示。</p>
+<div class="page"><img src="{image_url}" alt="PDFページ画像">{''.join(fragments)}</div>
+</body></html>'''
+    target.write_text(doc, encoding="utf-8")
+    return target
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="JSONとページPNGから位置検証用HTMLを生成")
-    parser.add_argument("json", type=Path, help="page_001.jsonのパス")
-    parser.add_argument("-o", "--output", type=Path, help="HTML保存先（省略時は画像と同じフォルダ）")
-    args = parser.parse_args()
-    print(generate_layout(args.json, args.output))
+    p = argparse.ArgumentParser(description="Create CSS only PDF layout inspection HTML")
+    p.add_argument("input", type=Path, help="page_NNN.json or directory with page_*.json")
+    p.add_argument("--all-types", action="store_true", help="include nested Span and Sect text if present")
+    args = p.parse_args()
+    paths = sorted(args.input.glob("page_*.json")) if args.input.is_dir() else [args.input]
+    if not paths:
+        p.error("No page_*.json files found")
+    for path in paths:
+        print(generate_layout(path, all_types=args.all_types))
 
 
 if __name__ == "__main__":
